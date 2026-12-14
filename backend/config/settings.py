@@ -11,6 +11,9 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
+import os
+
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -20,12 +23,26 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-*yp=@&^8=imk4qx8*)eqh@gemjnd&ip28&!v&q=791=oy7q54@'
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
+if not SECRET_KEY:
+    if os.environ.get("VERCEL") or os.environ.get("VERCEL_URL"):
+        raise ImproperlyConfigured("Set DJANGO_SECRET_KEY in the Vercel project environment.")
+    # Local fallback only. Vercel deployments require DJANGO_SECRET_KEY above.
+    SECRET_KEY = 'django-insecure-*yp=@&^8=imk4qx8*)eqh@gemjnd&ip28&!v&q=791=oy7q54@'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = False
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
+
+for name in (
+    "VERCEL_URL",
+    "VERCEL_BRANCH_URL",
+    "VERCEL_PROJECT_PRODUCTION_URL",
+):
+    host = os.environ.get(name)
+    if host:
+        ALLOWED_HOSTS.append(host)
 
 
 # Application definition

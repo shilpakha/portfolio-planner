@@ -4,6 +4,7 @@ from rest_framework.authtoken.views import obtain_auth_token
 from core.views import health_check
 
 urlpatterns = [
+    path("", health_check, name="root-health-check"),
     path("admin/", admin.site.urls),
     path("api/health/", health_check, name="api-health-check"),
     path("api/portfolio/", include("portfolio.urls")),
