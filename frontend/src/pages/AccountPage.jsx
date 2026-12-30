@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { API_BASE_URL, buildHeaders, parseResponseBody } from "../api/client";
+import Field from "../components/Field";
 
 const EMPTY = { username: "", email: "", password: "", confirm: "" };
 
@@ -56,34 +57,16 @@ export default function AccountPage({ mode, onSignedIn, onBanner }) {
   }
 
   function field(name, label, props, hint) {
-    const problems = errors[name];
-    const noteId = problems || hint ? `${name}-note` : undefined;
     return (
-      <div className="field-label">
-        <label htmlFor={name}>{label}</label>
-        <input
-          id={name}
-          name={name}
-          value={form[name]}
-          onChange={change}
-          className="field-input"
-          aria-invalid={Boolean(problems)}
-          aria-describedby={noteId}
-          required
-          {...props}
-        />
-        {problems ? (
-          <span id={noteId} role="alert" className="field-error">
-            {[].concat(problems).join(" ")}
-          </span>
-        ) : (
-          hint && (
-            <span id={noteId} className="field-hint">
-              {hint}
-            </span>
-          )
-        )}
-      </div>
+      <Field
+        name={name}
+        label={label}
+        value={form[name]}
+        onChange={change}
+        problems={errors[name]}
+        hint={hint}
+        {...props}
+      />
     );
   }
 
@@ -151,6 +134,11 @@ export default function AccountPage({ mode, onSignedIn, onBanner }) {
         </button>
       </form>
 
+      {!registering && (
+        <p className="account-switch">
+          <Link to="/forgot-password">Forgot your password?</Link>
+        </p>
+      )}
       <p className="account-switch">
         {registering ? "Already have an account? " : "New here? "}
         <Link to={registering ? "/login" : "/register"}>

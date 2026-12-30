@@ -156,6 +156,32 @@ MAILERS = {
     },
 }
 
+# Real email needs both of these, which setup_email.py saves to Vercel.
+EMAIL_USER = os.environ.get("EMAIL_USER", "")
+EMAIL_APP_PASSWORD = os.environ.get("EMAIL_APP_PASSWORD", "")
+if EMAIL_USER and EMAIL_APP_PASSWORD:
+    MAILERS["default"] = {
+        "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+        "OPTIONS": {
+            "host": "smtp.gmail.com",
+            "port": 587,
+            "username": EMAIL_USER,
+            "password": EMAIL_APP_PASSWORD,
+            "use_tls": True,
+            "timeout": 10,
+        },
+    }
+    DEFAULT_FROM_EMAIL = f"Portfolio Planner <{EMAIL_USER}>"
+
+ON_VERCEL = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_URL"))
+# Without this check, the live site would print reset links in its logs instead of sending them.
+EMAIL_READY = bool(EMAIL_USER and EMAIL_APP_PASSWORD) or not ON_VERCEL
+SITE_URL = "http://localhost:5173"
+if ON_VERCEL:
+    SITE_URL = f"https://{os.environ.get('VERCEL_PROJECT_PRODUCTION_URL') or os.environ.get('VERCEL_URL')}"
+
+PASSWORD_RESET_TIMEOUT = 60 * 60  # Reset links last one hour.
+
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",

@@ -3,10 +3,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.authtoken.models import Token
-from rest_framework.exceptions import Throttled
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -14,8 +12,7 @@ from rest_framework.views import APIView
 from portfolio.models import Role, UserProfile
 from portfolio.permissions import get_user_role
 
-from .models import SignInAttempt
-from .sign_in import WINDOW, _address, _hash
+from .sign_in import _address, limit_tries
 
 User = get_user_model()
 
@@ -47,17 +44,7 @@ class RegisterView(APIView):
     permission_classes = []
 
     def post(self, request):
-        now = timezone.now()
-        SignInAttempt.objects.filter(created_at__lt=now - WINDOW).delete()
-        # Prefixed, so registering and signing in are counted separately.
-        attempt = SignInAttempt.objects.create(
-            username_hash=_hash("register"), address_hash=_hash(f"register:{_address(request)}")
-        )
-        recent = SignInAttempt.objects.filter(address_hash=attempt.address_hash, created_at__gte=now - WINDOW)
-        if recent.count() > MAX_REGISTRATIONS_PER_ADDRESS:
-            attempt.delete()
-            raise Throttled(detail="Too many tries. Please wait 15 minutes and try again.")
-
+        limit_tries(f"register:{_address(request)}", MAX_REGISTRATIONS_PER_ADDRESS)
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:

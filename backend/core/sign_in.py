@@ -27,6 +27,17 @@ def _address(request):
     return request.headers.get("X-Real-IP") or request.META.get("REMOTE_ADDR", "")
 
 
+def limit_tries(kind, most):
+    """Refuse when `kind` has been tried more than `most` times in the last 15 minutes."""
+    now = timezone.now()
+    SignInAttempt.objects.filter(created_at__lt=now - WINDOW).delete()
+    key = _hash(kind)
+    attempt = SignInAttempt.objects.create(username_hash=_hash("not-a-sign-in"), address_hash=key)
+    if SignInAttempt.objects.filter(address_hash=key, created_at__gte=now - WINDOW).count() > most:
+        attempt.delete()  # Refused tries don't extend the wait.
+        raise Throttled(detail="Too many tries. Please wait 15 minutes and try again.")
+
+
 class SignInView(APIView):
     authentication_classes = []
     permission_classes = []

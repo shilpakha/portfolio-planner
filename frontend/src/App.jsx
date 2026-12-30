@@ -9,6 +9,7 @@ import {
 } from "./api/client";
 import HeaderAndAuth from "./components/HeaderAndAuth";
 import AccountPage from "./pages/AccountPage";
+import { ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordPages";
 import PortfolioPage from "./pages/PortfolioPage";
 import ProjectionsPage from "./pages/ProjectionsPage";
 import RecommendationsPage from "./pages/RecommendationsPage";
@@ -95,6 +96,15 @@ export default function App() {
     });
   }
 
+  function handlePasswordReset(username) {
+    // The server has already ended every sign-in for this account.
+    saveSession("");
+    setBanner({
+      type: "success",
+      message: `Your new password is saved. Sign in as ${username}.`,
+    });
+  }
+
   async function handleSignOut() {
     const header = authHeader;
     saveSession("");
@@ -142,6 +152,14 @@ export default function App() {
           <Routes>
             <Route path="/" element={<Navigate to="/projections" replace />} />
             <Route path="/login" element={accountPage("login")} />
+            <Route
+              path="/forgot-password"
+              element={<ForgotPasswordPage onBanner={setBanner} />}
+            />
+            <Route
+              path="/reset-password"
+              element={<ResetPasswordPage onReset={handlePasswordReset} onBanner={setBanner} />}
+            />
             <Route path="/register" element={accountPage("register")} />
             <Route
               path="/projections"
