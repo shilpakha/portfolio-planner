@@ -40,7 +40,8 @@ def lock_tables(connection):
     return len(tables)
 
 
-def main():
+def connect():
+    """Ask for the address and password, and connect. Returns the password and the live site's address."""
     if len(sys.argv) > 1:
         address = sys.argv[1]
     else:
@@ -63,7 +64,6 @@ def main():
     os.environ["DJANGO_SETTINGS_MODULE"] = "config.settings"
 
     import django
-    from django.core.management import call_command
     from django.db import OperationalError, connection
 
     django.setup()
@@ -73,6 +73,15 @@ def main():
         if "password authentication failed" in str(error):
             sys.exit("Supabase refused the password. Check it, or reset it in Supabase under Connect.")
         sys.exit(f"Could not connect: {str(error).replace(password, '[hidden]')}")
+
+    return password, live_url
+
+
+def main():
+    password, live_url = connect()
+
+    from django.core.management import call_command
+    from django.db import connection
 
     print("\n1. Creating the tables")
     call_command("migrate", interactive=False)
