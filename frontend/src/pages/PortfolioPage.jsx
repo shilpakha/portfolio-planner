@@ -1,5 +1,16 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { RecordActions, RecordPanel } from "../components/Record";
+import Summary from "../components/Summary";
+import Transactions from "../components/Transactions";
+import {
+  formatDate,
+  formatMoney,
+  formatPercent,
+  formatPrice,
+  formatUnits,
+  today,
+  tone,
+} from "../components/format";
 import {
   API_BASE_URL,
   buildHeaders,
@@ -36,6 +47,13 @@ const FIELDS = {
     { name: "asset_class", label: "Asset Class", options: ASSET_CLASSES.map((c) => [c, c]) },
     { name: "units", label: "Units", number: true },
     { name: "avg_cost", label: "Average Cost", number: true },
+    {
+      name: "manual_price",
+      label: "Your own market price",
+      number: true,
+      optional: true,
+      placeholder: "Empty = automatic",
+    },
   ],
   goals: [
     { name: "title", label: "Goal Title" },
@@ -55,7 +73,32 @@ const FIELDS = {
   ],
 };
 
-function Field({ label, value, onChange, type = "text", placeholder = "" }) {
+const NEW_HOLDING = {
+  symbol: "",
+  name: "",
+  asset_class: "equity",
+  units: "10",
+  avg_cost: "250.00",
+  buy_date: "",
+  manual_price: "",
+};
+
+const SYMBOL_HINTS = {
+  equity: "NSE symbol, e.g. NIFTYBEES",
+  mutual_fund: "AMFI code or ISIN, e.g. 119551",
+};
+
+// Empty optional fields are sent as "nothing" instead of as empty text.
+function emptyToNull(form, names) {
+  return Object.fromEntries(
+    Object.entries(form).map(([name, value]) => [
+      name,
+      names.includes(name) && value === "" ? null : value,
+    ])
+  );
+}
+
+function Field({ label, value, onChange, type = "text", placeholder = "", ...props }) {
   return (
     <label className="field-label">
       <span>{label}</span>
@@ -65,7 +108,31 @@ function Field({ label, value, onChange, type = "text", placeholder = "" }) {
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
         className="field-input"
+        {...props}
       />
+    </label>
+  );
+}
+
+// Who a new record is for. Clients can only add their own, so they don't see it.
+function ClientField({ clients, role, value, onChange }) {
+  if (!role || role === "client") return null;
+  return (
+    <label className="field-label">
+      <span>Client</span>
+      <select
+        className="field-input"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        required={role === "advisor"}
+      >
+        <option value="">{role === "advisor" ? "Choose a client" : "Myself"}</option>
+        {clients.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.username}
+          </option>
+        ))}
+      </select>
     </label>
   );
 }
@@ -81,6 +148,8 @@ export default function PortfolioPage({
   setGoals,
   plans,
   setPlans,
+  summary,
+  setSummary,
   role,
 }) {
   const showClient = Boolean(role) && role !== "client";
@@ -88,13 +157,10 @@ export default function PortfolioPage({
   // The one record being edited, deleted or locked, such as { key: "goals-3", mode: "edit" }.
   const [open, setOpen] = useState(null);
 
-  const [newHolding, setNewHolding] = useState({
-    symbol: "",
-    name: "",
-    asset_class: "equity",
-    units: "10",
-    avg_cost: "250.00",
-  });
+  const [newHolding, setNewHolding] = useState(NEW_HOLDING);
+  const [clients, setClients] = useState([]);
+  // Shared by the three forms, so adding several records for one person is quick.
+  const [clientId, setClientId] = useState("");
 
   const [newGoal, setNewGoal] = useState({
     title: "",
@@ -119,56 +185,80 @@ export default function PortfolioPage({
     setBusy(true);
     try {
       const headers = buildHeaders(authHeader);
-      const [hRes, gRes, pRes] = await Promise.all([
+      const [hRes, gRes, pRes, sRes] = await Promise.all([
         fetch(`${API_BASE_URL}/api/portfolio/holdings/`, { headers }),
         fetch(`${API_BASE_URL}/api/portfolio/goals/`, { headers }),
         fetch(`${API_BASE_URL}/api/portfolio/plans/`, { headers }),
+        fetch(`${API_BASE_URL}/api/portfolio/summary/`, { headers }),
       ]);
 
-      const [hData, gData, pData] = await Promise.all([
+      const [hData, gData, pData, sData] = await Promise.all([
         parseResponseBody(hRes),
         parseResponseBody(gRes),
         parseResponseBody(pRes),
+        parseResponseBody(sRes),
       ]);
 
-      if ([hRes, gRes, pRes].some((res) => res.status === 401)) {
+      if ([hRes, gRes, pRes, sRes].some((res) => res.status === 401)) {
         reportSignedOut(authHeader);
         return;
       }
 
-      if (!hRes.ok || !gRes.ok || !pRes.ok) {
-        const detail = hData.detail || gData.detail || pData.detail;
+      if (!hRes.ok || !gRes.ok || !pRes.ok || !sRes.ok) {
+        const detail = hData.detail || gData.detail || pData.detail || sData.detail;
         throw new Error(detail || "Could not load portfolio records from Django.");
       }
 
       setHoldings(extractList(hData));
       setGoals(extractList(gData));
       setPlans(extractList(pData));
+      setSummary(extractList(sData));
     } catch (err) {
       onBanner({ type: "error", message: err.message });
     } finally {
       setBusy(false);
     }
-  }, [authHeader, onBanner, setBusy, setGoals, setHoldings, setPlans]);
+  }, [authHeader, onBanner, setBusy, setGoals, setHoldings, setPlans, setSummary]);
+
+  // Show what's saved straight away, then again if newer prices were found.
+  const loadWithPrices = useCallback(async () => {
+    await loadPortfolioData();
+    try {
+      const { updated } = await postJson("/api/portfolio/prices/refresh/", {}, authHeader);
+      if (updated) await loadPortfolioData();
+    } catch {
+      // The saved prices stay on screen, with their dates.
+    }
+  }, [authHeader, loadPortfolioData]);
 
   useEffect(() => {
-    loadPortfolioData();
-  }, [loadPortfolioData]);
+    loadWithPrices();
+  }, [loadWithPrices]);
+
+  useEffect(() => {
+    if (!role || role === "client") return;
+    requestJson("GET", "/api/portfolio/clients/", authHeader)
+      .then(setClients)
+      .catch((err) => onBanner({ type: "error", message: err.message }));
+  }, [authHeader, onBanner, role]);
+
+  const forClient = clientId ? { client_id: Number(clientId) } : {};
+  const clientField = (
+    <ClientField clients={clients} role={role} value={clientId} onChange={setClientId} />
+  );
 
   async function handleAddHolding(e) {
     e.preventDefault();
     setBusy(true);
     onBanner({ type: "", message: "" });
     try {
-      await postJson("/api/portfolio/holdings/", newHolding, authHeader);
-      setNewHolding({
-        symbol: "",
-        name: "",
-        asset_class: "equity",
-        units: "10",
-        avg_cost: "250.00",
-      });
-      await loadPortfolioData();
+      await postJson(
+        "/api/portfolio/holdings/",
+        { ...emptyToNull(newHolding, ["buy_date", "manual_price"]), ...forClient },
+        authHeader
+      );
+      setNewHolding(NEW_HOLDING);
+      await loadWithPrices();
       onBanner({ type: "success", message: "Holding saved to portfolio." });
     } catch (err) {
       onBanner({ type: "error", message: err.message });
@@ -184,7 +274,7 @@ export default function PortfolioPage({
     try {
       await postJson(
         "/api/portfolio/goals/",
-        { ...newGoal, target_year: Number(newGoal.target_year) },
+        { ...newGoal, target_year: Number(newGoal.target_year), ...forClient },
         authHeader
       );
       setNewGoal({
@@ -211,7 +301,7 @@ export default function PortfolioPage({
     try {
       await postJson(
         "/api/portfolio/plans/",
-        { ...newPlan, is_locked: Boolean(newPlan.is_locked) },
+        { ...newPlan, is_locked: Boolean(newPlan.is_locked), ...forClient },
         authHeader
       );
       setNewPlan({
@@ -246,13 +336,26 @@ export default function PortfolioPage({
     async function submit(form) {
       const path = `/api/portfolio/${kind}/${record.id}/`;
       if (mode === "delete") await requestJson("DELETE", path, authHeader);
-      else if (mode === "edit") await requestJson("PATCH", path, authHeader, form);
+      else if (mode === "edit")
+        await requestJson("PATCH", path, authHeader, emptyToNull(form, ["manual_price"]));
       else await requestJson("PATCH", path, authHeader, { is_locked: mode === "lock" });
       setOpen(null);
       const done = { edit: "Saved", delete: "Deleted", lock: "Locked", unlock: "Unlocked" }[mode];
       onBanner({ type: "success", message: `${done} ${name}.` });
-      await loadPortfolioData();
+      await loadWithPrices();
     }
+
+    async function changeTransactions(method, path, body) {
+      const base = `/api/portfolio/holdings/${record.id}/`;
+      await requestJson(method, `${base}${path}`, authHeader, body);
+      await loadWithPrices();
+    }
+
+    // Once a holding has transactions, its units and cost come from them.
+    const fields =
+      kind === "holdings" && record.transactions.length > 0
+        ? FIELDS.holdings.filter((f) => !["units", "avg_cost"].includes(f.name))
+        : FIELDS[kind];
 
     return {
       actions: (
@@ -262,15 +365,24 @@ export default function PortfolioPage({
           onOpen={(next) => setOpen(next && { key, mode: next })}
           locked={record.is_locked}
           canLock={kind === "plans" && canLock}
+          hasTransactions={kind === "holdings"}
         />
       ),
-      panel: mode && (
+      panel: mode === "transactions" ? (
+        <Transactions
+          holding={record}
+          onStart={(date) => changeTransactions("PATCH", "", { buy_date: date })}
+          onAdd={(form) => changeTransactions("POST", "transactions/", form)}
+          onRemove={(id) => changeTransactions("DELETE", `transactions/${id}/`)}
+          onClose={() => setOpen(null)}
+        />
+      ) : mode && (
         <RecordPanel
           key={mode}
           mode={mode}
           name={name}
           warning={warnings[mode]}
-          fields={FIELDS[kind]}
+          fields={fields}
           record={record}
           onSubmit={submit}
           onClose={() => setOpen(null)}
@@ -292,7 +404,7 @@ export default function PortfolioPage({
           type="button"
           onClick={() => {
             onBanner({ type: "", message: "" });
-            loadPortfolioData();
+            loadWithPrices();
           }}
           disabled={busy}
           className="btn-secondary"
@@ -304,9 +416,11 @@ export default function PortfolioPage({
       <form onSubmit={handleAddHolding} className="card">
         <h3 className="sub-title">Add New Holding</h3>
         <div className="form-grid">
+          {clientField}
           <Field
             label="Symbol"
-            placeholder="e.g. NIFTYBEES or FUND1"
+            placeholder={SYMBOL_HINTS[newHolding.asset_class] || "e.g. FD1"}
+            required
             value={newHolding.symbol}
             onChange={(v) => setNewHolding({ ...newHolding, symbol: v })}
           />
@@ -342,6 +456,19 @@ export default function PortfolioPage({
             value={newHolding.avg_cost}
             onChange={(v) => setNewHolding({ ...newHolding, avg_cost: v })}
           />
+          <Field
+            label="Buy Date (for XIRR)"
+            type="date"
+            max={today()}
+            value={newHolding.buy_date}
+            onChange={(v) => setNewHolding({ ...newHolding, buy_date: v })}
+          />
+          <Field
+            label="Your own market price"
+            placeholder="Empty = automatic"
+            value={newHolding.manual_price}
+            onChange={(v) => setNewHolding({ ...newHolding, manual_price: v })}
+          />
         </div>
         <button type="submit" disabled={busy} className="btn-primary">
           {busy ? "Saving..." : "Save Holding"}
@@ -351,6 +478,7 @@ export default function PortfolioPage({
       <form onSubmit={handleAddGoal} className="card">
         <h3 className="sub-title">Add Financial Goal</h3>
         <div className="form-grid">
+          {clientField}
           <Field
             label="Goal Title"
             placeholder="e.g. Home Downpayment"
@@ -394,6 +522,7 @@ export default function PortfolioPage({
       <form onSubmit={handleAddPlan} className="card">
         <h3 className="sub-title">Add Recommendation Plan</h3>
         <div className="form-grid">
+          {clientField}
           <label className="field-label">
             <span>Tier</span>
             <select
@@ -456,6 +585,10 @@ export default function PortfolioPage({
           <span className="badge">{holdings.length} items</span>
         </div>
 
+        {summary.map((row) => (
+          <Summary key={row.client} row={row} showClient={showClient} />
+        ))}
+
         {holdings.length === 0 ? (
           <p className="muted-text">
             No holdings yet. Add your first one above.
@@ -466,15 +599,14 @@ export default function PortfolioPage({
               <thead>
                 <tr>
                   {showClient && <th>Client</th>}
-                  <th>Symbol</th>
-                  <th>Name</th>
-                  <th>Class</th>
+                  <th>Holding</th>
                   <th className="num-col">Units</th>
                   <th className="num-col">Avg Cost</th>
-                  <th className="num-col">Cost Basis</th>
-                  <th>
-                    <span className="visually-hidden">Actions</span>
-                  </th>
+                  <th className="num-col">Market Price</th>
+                  <th className="num-col">Invested</th>
+                  <th className="num-col">Market Value</th>
+                  <th className="num-col">Gain</th>
+                  <th className="num-col">XIRR</th>
                 </tr>
               </thead>
               <tbody>
@@ -484,21 +616,35 @@ export default function PortfolioPage({
                     <Fragment key={h.id}>
                       <tr>
                         {showClient && <td>{h.client_username}</td>}
-                        <td>
+                        <td className="holding-cell">
                           <span className="symbol-chip">{h.symbol}</span>
+                          <div className="item-sub">
+                            {h.name} · {h.asset_class.replace("_", " ")}
+                          </div>
+                          {actions}
                         </td>
-                        <td>{h.name}</td>
-                        <td>{h.asset_class}</td>
-                        <td className="num-col">{h.units}</td>
-                        <td className="num-col">{h.avg_cost}</td>
+                        <td className="num-col">{formatUnits(h.units)}</td>
+                        <td className="num-col">{formatPrice(h.avg_cost)}</td>
                         <td className="num-col">
-                          <strong>{h.cost_basis}</strong>
+                          {formatPrice(h.market_price)}
+                          {h.price_is_manual ? (
+                            <div className="item-sub">your price</div>
+                          ) : (
+                            h.price_date && (
+                              <div className="item-sub price-date">{formatDate(h.price_date)}</div>
+                            )
+                          )}
                         </td>
-                        <td>{actions}</td>
+                        <td className="num-col">{formatMoney(h.cost_basis)}</td>
+                        <td className="num-col">
+                          <strong>{formatMoney(h.market_value)}</strong>
+                        </td>
+                        <td className={`num-col ${tone(h.gain)}`}>{formatMoney(h.gain)}</td>
+                        <td className={`num-col ${tone(h.xirr)}`}>{formatPercent(h.xirr)}</td>
                       </tr>
                       {panel && (
                         <tr>
-                          <td colSpan={showClient ? 8 : 7}>{panel}</td>
+                          <td colSpan={showClient ? 9 : 8}>{panel}</td>
                         </tr>
                       )}
                     </Fragment>
@@ -507,6 +653,14 @@ export default function PortfolioPage({
               </tbody>
             </table>
           </div>
+        )}
+        {holdings.length > 0 && (
+          <p className="card-sub holdings-note">
+            Amounts are in rupees. Prices are the latest NSE close for shares and ETFs, and the
+            latest NAV for mutual funds. For anything else, use Edit to enter your own price. Gain
+            covers the units still held. XIRR is the yearly return based on every purchase and
+            sale, and can look extreme over less than a year.
+          </p>
         )}
       </section>
 

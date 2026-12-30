@@ -729,7 +729,7 @@ body {
 
 .data-table td > .record-actions {
   flex-wrap: nowrap;
-  justify-content: flex-end;
+  margin-top: 0.45rem;
 }
 
 /* Keeps the panel in view when a wide table scrolls sideways on a phone. */
@@ -786,11 +786,79 @@ body {
   font-size: 0.88rem;
 }
 
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
+/* Values and returns */
+.gain {
+  color: #15803d;
+}
+
+.loss {
+  color: #b91c1c;
+}
+
+.data-table th.num-col {
+  text-align: right;
+}
+
+.holding-cell {
+  min-width: 9rem;
+  text-align: left;
+}
+
+.holdings-note {
+  margin-top: 0.9rem;
+  text-align: left;
+}
+
+.summary {
+  margin-bottom: 0.9rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background-color: var(--surface-subtle);
+  text-align: left;
+}
+
+.summary h4 {
+  margin: 0 0 0.6rem;
+}
+
+.summary-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.8rem;
+  margin: 0;
+}
+
+.summary-figures dt {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.summary-figures dd {
+  margin: 0.15rem 0 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.deal-list {
+  margin: 0 0 0.9rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.86rem;
+}
+
+.deal-list li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.price-date {
   white-space: nowrap;
 }

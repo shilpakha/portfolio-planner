@@ -101,6 +101,13 @@ class Holding(models.Model):
     asset_class = models.CharField(max_length=20, choices=AssetClass.choices)
     units = models.DecimalField(max_digits=14, decimal_places=4)
     avg_cost = models.DecimalField(max_digits=12, decimal_places=2)
+    manual_price = models.DecimalField(
+        max_digits=14,
+        decimal_places=4,
+        null=True,
+        blank=True,
+        help_text="Used instead of the downloaded price",
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -108,6 +115,42 @@ class Holding(models.Model):
 
     def __str__(self) -> str:
         return f"{self.symbol} ({self.client.username})"
+
+
+class Transaction(models.Model):
+    """A dated purchase or sale. When a holding has any, its units and average cost come from them."""
+
+    class Kind(models.TextChoices):
+        BUY = "buy", "Buy"
+        SELL = "sell", "Sell"
+
+    holding = models.ForeignKey(Holding, on_delete=models.CASCADE, related_name="transactions")
+    kind = models.CharField(max_length=4, choices=Kind.choices)
+    date = models.DateField()
+    units = models.DecimalField(
+        max_digits=14, decimal_places=4, validators=[MinValueValidator(Decimal("0.0001"))]
+    )
+    price = models.DecimalField(
+        max_digits=14, decimal_places=4, validators=[MinValueValidator(Decimal("0"))]
+    )
+
+    class Meta:
+        ordering = ["date", "id"]
+
+    def __str__(self) -> str:
+        return f"{self.get_kind_display()} {self.units} {self.holding.symbol} on {self.date}"
+
+
+class Quote(models.Model):
+    """The latest downloaded price for one share or fund."""
+
+    key = models.CharField(max_length=60, unique=True)  # e.g. "equity:RELIANCE"
+    price = models.DecimalField(max_digits=14, decimal_places=4, null=True)
+    as_of = models.DateField(null=True)
+    checked_at = models.DateTimeField()
+
+    def __str__(self) -> str:
+        return f"{self.key} {self.price}"
 
 
 class RecommendationPlan(models.Model):

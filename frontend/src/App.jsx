@@ -28,6 +28,7 @@ export default function App() {
   const [holdings, setHoldings] = useState([]);
   const [goals, setGoals] = useState([]);
   const [plans, setPlans] = useState([]);
+  const [summary, setSummary] = useState([]);
 
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState({ type: "", message: "" });
@@ -57,6 +58,7 @@ export default function App() {
     setHoldings([]);
     setGoals([]);
     setPlans([]);
+    setSummary([]);
   }, []);
 
   // Look up who is signed in, including after the page is reloaded.
@@ -200,6 +202,8 @@ export default function App() {
                     role={account?.role}
                     plans={plans}
                     setPlans={setPlans}
+                    summary={summary}
+                    setSummary={setSummary}
                   />
                 ) : (
                   <Navigate to="/login" replace />

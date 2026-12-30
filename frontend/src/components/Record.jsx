@@ -6,7 +6,7 @@ const VERBS = {
   unlock: ["Unlock plan", "Unlocking..."],
 };
 
-export function RecordActions({ name, open, onOpen, locked, canLock }) {
+export function RecordActions({ name, open, onOpen, locked, canLock, hasTransactions }) {
   const button = (mode, label) => (
     <button
       type="button"
@@ -24,6 +24,7 @@ export function RecordActions({ name, open, onOpen, locked, canLock }) {
   return (
     <div className="record-actions">
       {!locked && button("edit", "Edit")}
+      {hasTransactions && button("transactions", "Transactions")}
       {canLock && (locked ? button("unlock", "Unlock") : button("lock", "Lock"))}
       {button("delete", "Delete")}
     </div>
@@ -80,6 +81,7 @@ export function RecordPanel({ mode, name, warning, fields, record, onSubmit, onC
                   required={!f.optional}
                   value={form[f.name]}
                   onChange={(e) => setForm({ ...form, [f.name]: e.target.value })}
+                  placeholder={f.placeholder}
                 />
               )}
             </label>
