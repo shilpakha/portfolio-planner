@@ -5,6 +5,21 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Portfolio &amp; Financial Planner</title>
+    <script>
+      // Runs before the page is drawn, so it never flashes the wrong theme.
+      (function () {
+        var saved = null;
+        try {
+          saved = localStorage.getItem("pp_theme");
+        } catch {
+          // Storage is blocked: use the device setting.
+        }
+        var dark =
+          saved === "dark" ||
+          (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

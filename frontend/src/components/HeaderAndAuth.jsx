@@ -1,5 +1,6 @@
 import { Link, NavLink } from "react-router-dom";
 import { API_BASE_URL } from "../api/client";
+import ThemeToggle from "./ThemeToggle";
 
 export default function HeaderAndAuth({
   healthStatus,
@@ -28,17 +29,20 @@ export default function HeaderAndAuth({
           </p>
         </div>
 
-        <div className="health-pill">
-          <span className={healthDotClass} />
-          <span className="health-text">
-            {healthStatus === "loading" && "Checking API..."}
-            {healthStatus === "ok" &&
-              `API Online · ${healthPayload?.service || "v1"}`}
-            {healthStatus === "error" && "API Offline"}
-          </span>
-          <button type="button" onClick={onRefreshHealth} className="btn-ghost">
-            Refresh
-          </button>
+        <div className="header-tools">
+          <div className="health-pill">
+            <span className={healthDotClass} />
+            <span className="health-text">
+              {healthStatus === "loading" && "Checking API..."}
+              {healthStatus === "ok" &&
+                `API Online · ${healthPayload?.service || "v1"}`}
+              {healthStatus === "error" && "API Offline"}
+            </span>
+            <button type="button" onClick={onRefreshHealth} className="btn-ghost">
+              Refresh
+            </button>
+          </div>
+          <ThemeToggle />
         </div>
       </header>
 

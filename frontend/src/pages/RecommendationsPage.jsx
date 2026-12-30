@@ -18,7 +18,7 @@ const TIER_LABELS = {
 };
 
 const ASSET_COLORS = {
-  equity: "#4f46e5",
+  equity: "var(--primary)",
   mutual_fund: "#0ea5e9",
   debt: "#10b981",
   cash: "#f59e0b",
@@ -224,7 +224,7 @@ export default function RecommendationsPage({
           <div className="weight-list">
             {Object.entries(recResult.weights || {}).map(([asset, pct]) => {
               const numericPct = Math.max(0, Math.min(100, Number(pct) || 0));
-              const color = ASSET_COLORS[asset] || "#4f46e5";
+              const color = ASSET_COLORS[asset] || "var(--primary)";
               return (
                 <div key={asset} className="weight-row">
                   <div className="weight-meta">
