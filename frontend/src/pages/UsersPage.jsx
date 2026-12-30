@@ -136,6 +136,102 @@ function UserRow({ user, advisors, busy, onSave, onDelete }) {
   );
 }
 
+function InviteCard({ authHeader, onBanner }) {
+  const [code, setCode] = useState(undefined);
+  const [busy, setBusy] = useState(false);
+
+  const send = useCallback(
+    (method) =>
+      requestJson(method, "/api/invite-code/", authHeader)
+        .then((data) => {
+          setCode(data.code);
+          return true;
+        })
+        .catch((err) => {
+          onBanner({ type: "error", message: err.message });
+          return false;
+        }),
+    [authHeader, onBanner]
+  );
+
+  useEffect(() => {
+    send("GET");
+  }, [send]);
+
+  async function change(method, message) {
+    setBusy(true);
+    onBanner({ type: "", message: "" });
+    if (await send(method)) onBanner({ type: "success", message });
+    setBusy(false);
+  }
+
+  const link = `${window.location.origin}/register#${code}`;
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      onBanner({ type: "success", message: "Invite link copied." });
+    } catch {
+      onBanner({ type: "error", message: "Couldn't copy. Select the link and copy it instead." });
+    }
+  }
+
+  return (
+    <section className="card users-card invite-card">
+      <h2 className="card-title">Invite code</h2>
+      {code === undefined ? (
+        <p className="muted-text">Loading...</p>
+      ) : code ? (
+        <>
+          <p className="card-sub">
+            Anyone with this code or link can register as a client. Making a new code stops the old
+            one working. People who already registered aren&apos;t affected.
+          </p>
+          <p className="invite-code">{code}</p>
+          <p className="invite-link">{link}</p>
+          <div className="user-delete-row">
+            <button type="button" className="btn-primary" onClick={copy}>
+              Copy link
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={busy}
+              onClick={() => change("POST", "New invite code made. The old one no longer works.")}
+            >
+              Make a new code
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              disabled={busy}
+              onClick={() => change("DELETE", "Registration is closed.")}
+            >
+              Close registration
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="card-sub">
+            Registration is closed. Make a code to let people you invite register.
+          </p>
+          <div className="user-delete-row">
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={busy}
+              onClick={() => change("POST", "Invite code made.")}
+            >
+              Make an invite code
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function UsersPage({ authHeader, onBanner }) {
   const [users, setUsers] = useState(null);
   const [search, setSearch] = useState("");
@@ -187,43 +283,46 @@ export default function UsersPage({ authHeader, onBanner }) {
   const advisors = (users || []).filter((u) => u.role === "advisor");
 
   return (
-    <section className="card users-card">
-      <div className="card-header">
-        <div>
-          <h2 className="card-title">Users</h2>
-          <p className="card-sub">
-            Everyone who has registered. Advisors see the clients you assign to them. Managers see
-            every client.
-          </p>
+    <>
+      <InviteCard authHeader={authHeader} onBanner={onBanner} />
+      <section className="card users-card">
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">Users</h2>
+            <p className="card-sub">
+              Everyone who has registered. Advisors see the clients you assign to them. Managers see
+              every client.
+            </p>
+          </div>
+          {users && <span className="badge">{users.length}</span>}
         </div>
-        {users && <span className="badge">{users.length}</span>}
-      </div>
-      <input
-        type="search"
-        className="field-input user-search"
-        placeholder="Search by username or email"
-        aria-label="Search users"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
-      {!users ? (
-        <p className="muted-text">Loading users...</p>
-      ) : shown.length === 0 ? (
-        <p className="muted-text">No users match.</p>
-      ) : (
-        <ul className="user-list">
-          {shown.map((u) => (
-            <UserRow
-              key={`${u.id}-${u.role}-${u.advisor}`}
-              user={u}
-              advisors={advisors}
-              busy={busy}
-              onSave={save}
-              onDelete={remove}
-            />
-          ))}
-        </ul>
-      )}
-    </section>
+        <input
+          type="search"
+          className="field-input user-search"
+          placeholder="Search by username or email"
+          aria-label="Search users"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        {!users ? (
+          <p className="muted-text">Loading users...</p>
+        ) : shown.length === 0 ? (
+          <p className="muted-text">No users match.</p>
+        ) : (
+          <ul className="user-list">
+            {shown.map((u) => (
+              <UserRow
+                key={`${u.id}-${u.role}-${u.advisor}`}
+                user={u}
+                advisors={advisors}
+                busy={busy}
+                onSave={save}
+                onDelete={remove}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
   );
 }

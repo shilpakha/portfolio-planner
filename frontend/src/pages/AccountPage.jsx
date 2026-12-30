@@ -1,13 +1,23 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { API_BASE_URL, buildHeaders, parseResponseBody } from "../api/client";
 import Field from "../components/Field";
 
-const EMPTY = { username: "", email: "", password: "", confirm: "" };
+const EMPTY = { invite_code: "", username: "", email: "", password: "", confirm: "" };
+
+function decodeCode(text) {
+  try {
+    return decodeURIComponent(text).slice(0, 20);
+  } catch {
+    return "";
+  }
+}
 
 export default function AccountPage({ mode, onSignedIn, onBanner }) {
   const registering = mode === "register";
-  const [form, setForm] = useState(EMPTY);
+  // An invite link carries the code after the '#', such as /register#K7QF-M2XP.
+  const invited = decodeCode(useLocation().hash.slice(1));
+  const [form, setForm] = useState({ ...EMPTY, invite_code: invited });
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
   const [sending, setSending] = useState(false);
@@ -30,7 +40,10 @@ export default function AccountPage({ mode, onSignedIn, onBanner }) {
     try {
       const username = form.username.trim();
       const body = { username, password: form.password };
-      if (registering) body.email = form.email.trim();
+      if (registering) {
+        body.email = form.email.trim();
+        body.invite_code = form.invite_code.trim();
+      }
       const res = await fetch(
         `${API_BASE_URL}/api/auth/${registering ? "register" : "token"}/`,
         { method: "POST", headers: buildHeaders(), body: JSON.stringify(body) }
@@ -40,7 +53,7 @@ export default function AccountPage({ mode, onSignedIn, onBanner }) {
         onSignedIn(data.token, username, registering);
         return;
       }
-      if (res.status === 400 && (data.username || data.email || data.password)) {
+      if (res.status === 400 && (data.invite_code || data.username || data.email || data.password)) {
         setErrors(data);
       } else if (res.status === 400 && data.non_field_errors) {
         setErrors({ form: ["Wrong username or password."] });
@@ -87,6 +100,13 @@ export default function AccountPage({ mode, onSignedIn, onBanner }) {
             {errors.form.join(" ")}
           </div>
         )}
+        {registering &&
+          field(
+            "invite_code",
+            "Invite code",
+            { type: "text", autoComplete: "off", spellCheck: false, maxLength: 20 },
+            "You need a code from the site owner to register."
+          )}
         {field(
           "username",
           "Username",

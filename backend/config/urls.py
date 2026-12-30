@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.urls import include, path
 from core.accounts import MeView, RegisterView, SignOutView
+from core.invites import InviteCodeView
 from core.password_reset import ForgotPasswordView, ResetPasswordView
 from core.sign_in import SignInView
 from core.users import UserDetailView, UserListView
@@ -12,6 +13,7 @@ urlpatterns = [
     path("api/health/", health_check, name="api-health-check"),
     path("api/portfolio/", include("portfolio.urls")),
     path("api/planning/", include("planning.urls")),
+    path("api/invite-code/", InviteCodeView.as_view(), name="api-invite-code"),
     path("api/users/", UserListView.as_view(), name="api-users"),
     path("api/users/<int:pk>/", UserDetailView.as_view(), name="api-user"),
     path("api/auth/token/", SignInView.as_view(), name="api-token-auth"),

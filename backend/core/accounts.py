@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 from portfolio.models import Role, UserProfile
 from portfolio.permissions import get_user_role
 
+from .invites import is_valid
 from .sign_in import _address, limit_tries
 
 User = get_user_model()
@@ -25,11 +26,17 @@ def describe(user):
 
 
 class RegisterSerializer(serializers.Serializer):
+    invite_code = serializers.CharField(max_length=20)
     username = serializers.CharField(min_length=3, max_length=30, validators=[User.username_validator])
     email = serializers.EmailField(max_length=254)
     password = serializers.CharField(max_length=128, trim_whitespace=False)
 
     def validate(self, data):
+        # Checked first, so people without a code can't find out which usernames exist.
+        if not is_valid(data.pop("invite_code")):
+            raise serializers.ValidationError(
+                {"invite_code": ["That invite code isn't valid. Please ask for a new one."]}
+            )
         if User.objects.filter(username__iexact=data["username"]).exists():
             raise serializers.ValidationError(USERNAME_TAKEN)
         try:

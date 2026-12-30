@@ -697,3 +697,25 @@ body {
   font-weight: 600;
   cursor: pointer;
 }
+
+.invite-card {
+  margin-bottom: 1.15rem;
+}
+
+.invite-card button {
+  margin: 0;
+}
+
+.invite-code {
+  margin: 0.9rem 0 0.2rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.invite-link {
+  margin: 0 0 0.9rem;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}

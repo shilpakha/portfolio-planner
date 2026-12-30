@@ -2,11 +2,17 @@ import pytest
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
+from core.models import InviteCode
 from portfolio.models import Holding
 
 User = get_user_model()
 pytestmark = pytest.mark.django_db
-GOOD = {"username": "asha", "email": "asha@example.com", "password": "blue-kite-monsoon"}
+GOOD = {"invite_code": "K7QF-M2XP", "username": "asha", "email": "asha@example.com", "password": "blue-kite-monsoon"}
+
+
+@pytest.fixture(autouse=True)
+def invite_code():
+    return InviteCode.objects.create(pk=1, code="K7QF-M2XP")
 
 
 def register(**changes):
@@ -46,7 +52,7 @@ def test_new_account_sees_only_its_own_records():
 
 
 @pytest.mark.parametrize("change, field", [
-    ({"username": "OWNER"}, "username"), ({"username": "a b"}, "username"), ({"username": ""}, "username"),
+    ({"username": "OWNER"}, "username"), ({"username": "a b"}, "username"), ({"invite_code": "WRONG"}, "invite_code"), ({"invite_code": ""}, "invite_code"), ({"username": ""}, "username"),
     ({"email": "nope"}, "email"), ({"password": "12345678"}, "password"), ({"password": "short"}, "password"),
 ])
 def test_bad_details_are_explained(change, field):
@@ -60,3 +66,32 @@ def test_registering_is_limited():
     assert [register(username="a b").status_code for _ in range(10)] == [400] * 10
     assert register().status_code == 429
     assert APIClient().post("/api/auth/token/", GOOD, format="json").status_code == 400  # counted separately
+
+
+def test_a_wrong_code_does_not_reveal_usernames():
+    User.objects.create_user(username="owner", password="x")
+    assert list(register(username="owner", invite_code="WRONG").data) == ["invite_code"]
+
+
+def test_code_can_be_typed_loosely():
+    assert register(invite_code=" k7qf m2xp ").status_code == 201
+
+
+def test_admin_controls_the_code(invite_code):
+    boss = APIClient()
+    boss.force_authenticate(user=User.objects.create_superuser(username="boss", password="x"))
+    assert boss.get("/api/invite-code/").data == {"code": "K7QF-M2XP"}
+    new = boss.post("/api/invite-code/").data["code"]
+    assert new != "K7QF-M2XP" and InviteCode.objects.count() == 1
+    assert register().status_code == 400
+    assert register(invite_code=new).status_code == 201
+    assert boss.delete("/api/invite-code/").data == {"code": None}
+    for code in (new, "", "-", "None"):
+        assert register(username="later", invite_code=code).status_code == 400
+
+
+def test_others_cannot_see_or_change_the_code():
+    client = signed_in(register().data["token"])
+    for api, refused in ((client, 403), (APIClient(), 401)):
+        assert [getattr(api, m)("/api/invite-code/").status_code for m in ("get", "post", "delete")] == [refused] * 3
+    assert InviteCode.objects.get().code == "K7QF-M2XP"
