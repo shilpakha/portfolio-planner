@@ -29,6 +29,11 @@ export function buildHeaders(authHeader) {
   return headers;
 }
 
+// Tells the app that the server no longer accepts this sign-in.
+export function reportSignedOut(authHeader) {
+  window.dispatchEvent(new CustomEvent("signed-out", { detail: authHeader }));
+}
+
 export async function postJson(path, body, authHeader) {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     method: "POST",
@@ -36,6 +41,7 @@ export async function postJson(path, body, authHeader) {
     body: JSON.stringify(body),
   });
   const data = await parseResponseBody(res);
+  if (res.status === 401 && authHeader) reportSignedOut(authHeader);
   if (!res.ok) {
     throw new Error(data.detail || `Request failed (HTTP ${res.status})`);
   }

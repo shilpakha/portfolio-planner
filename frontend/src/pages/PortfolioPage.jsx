@@ -5,6 +5,7 @@ import {
   extractList,
   parseResponseBody,
   postJson,
+  reportSignedOut,
 } from "../api/client";
 
 const TIERS = [
@@ -81,7 +82,6 @@ export default function PortfolioPage({
 
   const loadPortfolioData = useCallback(async () => {
     setBusy(true);
-    onBanner({ type: "", message: "" });
     try {
       const headers = buildHeaders(authHeader);
       const [hRes, gRes, pRes] = await Promise.all([
@@ -96,10 +96,9 @@ export default function PortfolioPage({
         parseResponseBody(pRes),
       ]);
 
-      if ([hRes.status, gRes.status, pRes.status].some((s) => s === 401 || s === 403)) {
-        throw new Error(
-          "Authentication required for /api/portfolio/*. Sign in or add an Authorization header above."
-        );
+      if ([hRes, gRes, pRes].some((res) => res.status === 401)) {
+        reportSignedOut(authHeader);
+        return;
       }
 
       if (!hRes.ok || !gRes.ok || !pRes.ok) {
@@ -209,7 +208,10 @@ export default function PortfolioPage({
         </div>
         <button
           type="button"
-          onClick={loadPortfolioData}
+          onClick={() => {
+            onBanner({ type: "", message: "" });
+            loadPortfolioData();
+          }}
           disabled={busy}
           className="btn-secondary"
         >

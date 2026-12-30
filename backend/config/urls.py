@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.urls import include, path
+from core.accounts import MeView, RegisterView, SignOutView
 from core.sign_in import SignInView
 from core.views import health_check
 
@@ -10,5 +11,8 @@ urlpatterns = [
     path("api/portfolio/", include("portfolio.urls")),
     path("api/planning/", include("planning.urls")),
     path("api/auth/token/", SignInView.as_view(), name="api-token-auth"),
+    path("api/auth/register/", RegisterView.as_view(), name="api-register"),
+    path("api/auth/me/", MeView.as_view(), name="api-me"),
+    path("api/auth/logout/", SignOutView.as_view(), name="api-logout"),
     path("api/portfolio/", include("portfolio.urls")),
 ]

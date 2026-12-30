@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import "./App.css";
-import { API_BASE_URL, parseResponseBody } from "./api/client";
+import {
+  API_BASE_URL,
+  buildHeaders,
+  parseResponseBody,
+  reportSignedOut,
+} from "./api/client";
 import HeaderAndAuth from "./components/HeaderAndAuth";
+import AccountPage from "./pages/AccountPage";
 import PortfolioPage from "./pages/PortfolioPage";
 import ProjectionsPage from "./pages/ProjectionsPage";
 import RecommendationsPage from "./pages/RecommendationsPage";
@@ -14,6 +20,8 @@ export default function App() {
   const [authHeader, setAuthHeader] = useState(
     localStorage.getItem("pp_auth_header") || ""
   );
+
+  const [account, setAccount] = useState(null);
 
   const [holdings, setHoldings] = useState([]);
   const [goals, setGoals] = useState([]);
@@ -40,18 +48,82 @@ export default function App() {
     checkHealth();
   }, [checkHealth]);
 
-  function handleSaveAuthHeader(val) {
-    setAuthHeader(val);
-    localStorage.setItem("pp_auth_header", val);
-  }
-
-  function handleClearSession() {
-    handleSaveAuthHeader("");
+  const saveSession = useCallback((header) => {
+    setAuthHeader(header);
+    localStorage.setItem("pp_auth_header", header);
+    setAccount(null);
     setHoldings([]);
     setGoals([]);
     setPlans([]);
-    setBanner({ type: "success", message: "Cleared saved authorization token." });
+  }, []);
+
+  // Look up who is signed in, including after the page is reloaded.
+  useEffect(() => {
+    if (!authHeader) return undefined;
+    let current = true;
+    fetch(`${API_BASE_URL}/api/auth/me/`, { headers: buildHeaders(authHeader) })
+      .then(async (res) => {
+        if (!current) return;
+        if (res.status === 401) reportSignedOut(authHeader);
+        else if (res.ok) {
+          const data = await parseResponseBody(res);
+          if (current) setAccount(data);
+        }
+      })
+      .catch(() => {}); // Offline: the health badge already says so.
+    return () => {
+      current = false;
+    };
+  }, [authHeader]);
+
+  useEffect(() => {
+    function handleSignedOut(e) {
+      // Ignore a late answer about an earlier sign-in.
+      if (e.detail !== authHeader) return;
+      saveSession("");
+      setBanner({ type: "error", message: "Your sign-in has ended. Please sign in again." });
+    }
+    window.addEventListener("signed-out", handleSignedOut);
+    return () => window.removeEventListener("signed-out", handleSignedOut);
+  }, [authHeader, saveSession]);
+
+  function handleSignedIn(token, username, isNew) {
+    saveSession(`Token ${token}`);
+    setBanner({
+      type: "success",
+      message: isNew ? `Welcome, ${username}. Your account is ready.` : `Signed in as ${username}.`,
+    });
   }
+
+  async function handleSignOut() {
+    const header = authHeader;
+    saveSession("");
+    let ended = false;
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/auth/logout/`, {
+        method: "POST",
+        headers: buildHeaders(header),
+      });
+      ended = res.ok || res.status === 401;
+    } catch {
+      // Reported below.
+    }
+    setBanner(
+      ended
+        ? { type: "success", message: "You're signed out." }
+        : {
+            type: "error",
+            message: "You're signed out on this device, but the server couldn't be told.",
+          }
+    );
+  }
+
+  const accountPage = (mode) =>
+    authHeader ? (
+      <Navigate to="/portfolio" replace />
+    ) : (
+      <AccountPage key={mode} mode={mode} onSignedIn={handleSignedIn} onBanner={setBanner} />
+    );
 
   return (
     <BrowserRouter>
@@ -61,15 +133,16 @@ export default function App() {
             healthStatus={healthStatus}
             healthPayload={healthPayload}
             onRefreshHealth={checkHealth}
-            authHeader={authHeader}
-            onSaveAuthHeader={handleSaveAuthHeader}
-            onClearSession={handleClearSession}
+            signedIn={Boolean(authHeader)}
+            account={account}
+            onSignOut={handleSignOut}
             banner={banner}
-            onBanner={setBanner}
           />
 
           <Routes>
             <Route path="/" element={<Navigate to="/projections" replace />} />
+            <Route path="/login" element={accountPage("login")} />
+            <Route path="/register" element={accountPage("register")} />
             <Route
               path="/projections"
               element={
@@ -95,18 +168,22 @@ export default function App() {
             <Route
               path="/portfolio"
               element={
-                <PortfolioPage
-                  authHeader={authHeader}
-                  busy={busy}
-                  setBusy={setBusy}
-                  onBanner={setBanner}
-                  holdings={holdings}
-                  setHoldings={setHoldings}
-                  goals={goals}
-                  setGoals={setGoals}
-                  plans={plans}
-                  setPlans={setPlans}
-                />
+                authHeader ? (
+                  <PortfolioPage
+                    authHeader={authHeader}
+                    busy={busy}
+                    setBusy={setBusy}
+                    onBanner={setBanner}
+                    holdings={holdings}
+                    setHoldings={setHoldings}
+                    goals={goals}
+                    setGoals={setGoals}
+                    plans={plans}
+                    setPlans={setPlans}
+                  />
+                ) : (
+                  <Navigate to="/login" replace />
+                )
               }
             />
             <Route path="*" element={<Navigate to="/projections" replace />} />

@@ -1,54 +1,15 @@
-import { useState } from "react";
-import { NavLink } from "react-router-dom";
-import { API_BASE_URL, parseResponseBody } from "../api/client";
+import { Link, NavLink } from "react-router-dom";
+import { API_BASE_URL } from "../api/client";
 
 export default function HeaderAndAuth({
   healthStatus,
   healthPayload,
   onRefreshHealth,
-  authHeader,
-  onSaveAuthHeader,
-  onClearSession,
+  signedIn,
+  account,
+  onSignOut,
   banner,
-  onBanner,
 }) {
-  const [loginForm, setLoginForm] = useState({ username: "", password: "" });
-  const [loggingIn, setLoggingIn] = useState(false);
-
-  async function handleLogin(e) {
-    e.preventDefault();
-    setLoggingIn(true);
-    onBanner({ type: "", message: "" });
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/auth/token/`, {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(loginForm),
-      });
-      const data = await parseResponseBody(res);
-      if (!res.ok || !data.token) {
-        throw new Error(
-          data.detail ||
-            data.non_field_errors?.[0] ||
-            `Login failed (HTTP ${res.status})`
-        );
-      }
-      onSaveAuthHeader(`Token ${data.token}`);
-      setLoginForm((prev) => ({ ...prev, password: "" }));
-      onBanner({
-        type: "success",
-        message: `Signed in as ${loginForm.username}. Authorization token saved.`,
-      });
-    } catch (err) {
-      onBanner({ type: "error", message: err.message });
-    } finally {
-      setLoggingIn(false);
-    }
-  }
-
   const healthDotClass =
     healthStatus === "ok"
       ? "health-dot health-dot--ok"
@@ -81,57 +42,31 @@ export default function HeaderAndAuth({
         </div>
       </header>
 
-      <section className="auth-card">
-        <form onSubmit={handleLogin} className="login-row">
-          <input
-            type="text"
-            placeholder="Username"
-            value={loginForm.username}
-            onChange={(e) =>
-              setLoginForm({ ...loginForm, username: e.target.value })
-            }
-            className="field-input login-input"
-            required
-          />
-          <input
-            type="password"
-            placeholder="Password"
-            value={loginForm.password}
-            onChange={(e) =>
-              setLoginForm({ ...loginForm, password: e.target.value })
-            }
-            className="field-input login-input"
-            required
-          />
-          <button type="submit" disabled={loggingIn} className="btn-primary">
-            {loggingIn ? "Signing In..." : "Sign In"}
-          </button>
-          {authHeader && (
-            <button
-              type="button"
-              onClick={onClearSession}
-              className="btn-secondary"
-            >
-              Clear Token
+      <section className="auth-card account-bar" aria-label="Account">
+        {signedIn ? (
+          <>
+            <span>
+              Signed in{account && " as "}
+              {account && <strong>{account.username}</strong>}
+              {account && <span className="role-chip">{account.role}</span>}
+            </span>
+            <button type="button" onClick={onSignOut} className="btn-secondary">
+              Sign out
             </button>
-          )}
-        </form>
-
-        <label className="auth-label">
-          <span>Authorization Token</span>
-          <input
-            type="text"
-            placeholder="Token 9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b"
-            value={authHeader}
-            onChange={(e) => onSaveAuthHeader(e.target.value)}
-            className="auth-input"
-          />
-        </label>
-        <span className="auth-hint">
-          Sign in with a Django user account to auto-fill{" "}
-          <code className="inline-code">Token &lt;key&gt;</code>, or paste a token
-          directly for <code className="inline-code">/api/portfolio/*</code>.
-        </span>
+          </>
+        ) : (
+          <>
+            <span>Sign in to save holdings, goals and plans.</span>
+            <span className="account-links">
+              <Link to="/login" className="btn-secondary">
+                Sign in
+              </Link>
+              <Link to="/register" className="btn-primary">
+                Register
+              </Link>
+            </span>
+          </>
+        )}
       </section>
 
       <nav className="tab-bar" aria-label="Dashboard pages">
