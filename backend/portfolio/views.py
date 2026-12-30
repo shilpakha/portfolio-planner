@@ -76,3 +76,9 @@ class RecommendationPlanViewSet(BaseRoleScopedViewSet):
         if "is_locked" in serializer.validated_data and role not in (Role.MANAGER, Role.ADMIN):
             raise PermissionDenied("Only managers or admins can lock or unlock a recommendation plan.")
         serializer.save()
+
+    def perform_destroy(self, instance):
+        role = get_user_role(self.request.user)
+        if instance.is_locked and role not in (Role.MANAGER, Role.ADMIN):
+            raise PermissionDenied("Only managers or admins can delete a locked recommendation plan.")
+        instance.delete()

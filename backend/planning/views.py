@@ -8,6 +8,7 @@ from .recommendations import AllocationWeights, generate_recommendation_weights
 
 
 class GoalProjectionView(APIView):
+    authentication_classes = []  # Open to everyone, so an expired sign-in must not block it.
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
@@ -36,6 +37,7 @@ class GoalProjectionView(APIView):
 
 
 class RetirementProjectionView(APIView):
+    authentication_classes = []  # Open to everyone, so an expired sign-in must not block it.
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):
@@ -71,6 +73,7 @@ class RetirementProjectionView(APIView):
 
 
 class RecommendationPreviewView(APIView):
+    authentication_classes = []  # Open to everyone, so an expired sign-in must not block it.
     permission_classes = [permissions.AllowAny]
 
     def _parse_weights(self, raw):
