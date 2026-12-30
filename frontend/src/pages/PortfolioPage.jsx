@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
+import { RecordActions, RecordPanel } from "../components/Record";
 import {
   API_BASE_URL,
   buildHeaders,
@@ -6,6 +7,7 @@ import {
   parseResponseBody,
   postJson,
   reportSignedOut,
+  requestJson,
 } from "../api/client";
 
 const TIERS = [
@@ -25,6 +27,33 @@ const TIER_LABELS = {
 };
 
 const ASSET_CLASSES = ["equity", "mutual_fund", "debt", "cash"];
+
+// What can be edited in each kind of record.
+const FIELDS = {
+  holdings: [
+    { name: "symbol", label: "Symbol" },
+    { name: "name", label: "Asset Name" },
+    { name: "asset_class", label: "Asset Class", options: ASSET_CLASSES.map((c) => [c, c]) },
+    { name: "units", label: "Units", number: true },
+    { name: "avg_cost", label: "Average Cost", number: true },
+  ],
+  goals: [
+    { name: "title", label: "Goal Title" },
+    { name: "current_amount", label: "Current Savings", number: true },
+    { name: "target_amount", label: "Target Amount", number: true },
+    { name: "monthly_contribution", label: "Monthly Contribution", number: true },
+    { name: "expected_annual_return", label: "Expected Annual Return (%)", number: true },
+    { name: "target_year", label: "Target Year", number: true },
+  ],
+  plans: [
+    { name: "tier", label: "Tier", options: TIERS.map((t) => [t, TIER_LABELS[t]]) },
+    { name: "equity_weight", label: "Equity Weight (%)", number: true },
+    { name: "mutual_fund_weight", label: "Mutual Fund Weight (%)", number: true },
+    { name: "debt_weight", label: "Debt Weight (%)", number: true },
+    { name: "cash_weight", label: "Cash Weight (%)", number: true },
+    { name: "notes", label: "Notes", optional: true },
+  ],
+};
 
 function Field({ label, value, onChange, type = "text", placeholder = "" }) {
   return (
@@ -52,8 +81,13 @@ export default function PortfolioPage({
   setGoals,
   plans,
   setPlans,
-  showClient,
+  role,
 }) {
+  const showClient = Boolean(role) && role !== "client";
+  const canLock = role === "manager" || role === "admin";
+  // The one record being edited, deleted or locked, such as { key: "goals-3", mode: "edit" }.
+  const [open, setOpen] = useState(null);
+
   const [newHolding, setNewHolding] = useState({
     symbol: "",
     name: "",
@@ -198,13 +232,60 @@ export default function PortfolioPage({
     }
   }
 
+  // The buttons and the panel they open, for one record.
+  function controls(kind, record, name) {
+    const key = `${kind}-${record.id}`;
+    const mode = open?.key === key ? open.mode : null;
+    const what = showClient ? `${name} for ${record.client_username}` : name;
+    const warnings = {
+      delete: `Permanently delete ${what}? This can't be undone.`,
+      lock: `Lock ${what}? Only managers and admins will be able to unlock or delete it.`,
+      unlock: `Unlock ${what}? It can then be edited or deleted.`,
+    };
+
+    async function submit(form) {
+      const path = `/api/portfolio/${kind}/${record.id}/`;
+      if (mode === "delete") await requestJson("DELETE", path, authHeader);
+      else if (mode === "edit") await requestJson("PATCH", path, authHeader, form);
+      else await requestJson("PATCH", path, authHeader, { is_locked: mode === "lock" });
+      setOpen(null);
+      const done = { edit: "Saved", delete: "Deleted", lock: "Locked", unlock: "Unlocked" }[mode];
+      onBanner({ type: "success", message: `${done} ${name}.` });
+      await loadPortfolioData();
+    }
+
+    return {
+      actions: (
+        <RecordActions
+          name={name}
+          open={mode}
+          onOpen={(next) => setOpen(next && { key, mode: next })}
+          locked={record.is_locked}
+          canLock={kind === "plans" && canLock}
+        />
+      ),
+      panel: mode && (
+        <RecordPanel
+          key={mode}
+          mode={mode}
+          name={name}
+          warning={warnings[mode]}
+          fields={FIELDS[kind]}
+          record={record}
+          onSubmit={submit}
+          onClose={() => setOpen(null)}
+        />
+      ),
+    };
+  }
+
   return (
     <div className="stack">
       <div className="section-toolbar">
         <div>
           <h2 className="card-title">Portfolio Holdings &amp; Plans</h2>
           <p className="card-sub">
-            Records scoped by your authenticated role in Django.
+            {showClient ? "Records you can see, with each client's name." : "Your holdings, goals and plans."}
           </p>
         </div>
         <button
@@ -391,24 +472,38 @@ export default function PortfolioPage({
                   <th className="num-col">Units</th>
                   <th className="num-col">Avg Cost</th>
                   <th className="num-col">Cost Basis</th>
+                  <th>
+                    <span className="visually-hidden">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {holdings.map((h) => (
-                  <tr key={h.id}>
-                    {showClient && <td>{h.client_username}</td>}
-                    <td>
-                      <span className="symbol-chip">{h.symbol}</span>
-                    </td>
-                    <td>{h.name}</td>
-                    <td>{h.asset_class}</td>
-                    <td className="num-col">{h.units}</td>
-                    <td className="num-col">{h.avg_cost}</td>
-                    <td className="num-col">
-                      <strong>{h.cost_basis}</strong>
-                    </td>
-                  </tr>
-                ))}
+                {holdings.map((h) => {
+                  const { actions, panel } = controls("holdings", h, h.symbol);
+                  return (
+                    <Fragment key={h.id}>
+                      <tr>
+                        {showClient && <td>{h.client_username}</td>}
+                        <td>
+                          <span className="symbol-chip">{h.symbol}</span>
+                        </td>
+                        <td>{h.name}</td>
+                        <td>{h.asset_class}</td>
+                        <td className="num-col">{h.units}</td>
+                        <td className="num-col">{h.avg_cost}</td>
+                        <td className="num-col">
+                          <strong>{h.cost_basis}</strong>
+                        </td>
+                        <td>{actions}</td>
+                      </tr>
+                      {panel && (
+                        <tr>
+                          <td colSpan={showClient ? 8 : 7}>{panel}</td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -425,18 +520,25 @@ export default function PortfolioPage({
             <p className="muted-text">No goals yet.</p>
           ) : (
             <ul className="clean-list">
-              {goals.map((g) => (
-                <li key={g.id} className="list-item">
-                  <div>
-                    <div className="item-title">{g.title}</div>
-                    <div className="item-sub">
-                      {showClient && `${g.client_username} · `}
-                      Current {g.current_amount} · Target {g.target_amount}
+              {goals.map((g) => {
+                const { actions, panel } = controls("goals", g, g.title);
+                return (
+                  <li key={g.id} className="list-item list-item--record">
+                    <div className="record-row">
+                      <div>
+                        <div className="item-title">{g.title}</div>
+                        <div className="item-sub">
+                          {showClient && `${g.client_username} · `}
+                          Current {g.current_amount} · Target {g.target_amount}
+                        </div>
+                      </div>
+                      <span className="badge">{g.target_year}</span>
                     </div>
-                  </div>
-                  <span className="badge">{g.target_year}</span>
-                </li>
-              ))}
+                    {actions}
+                    {panel}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>
@@ -450,27 +552,34 @@ export default function PortfolioPage({
             <p className="muted-text">No recommendation plans yet.</p>
           ) : (
             <ul className="clean-list">
-              {plans.map((p) => (
-                <li key={p.id} className="list-item">
-                  <div>
-                    <div className="item-title">
-                      {TIER_LABELS[p.tier] || p.tier}
+              {plans.map((p) => {
+                const { actions, panel } = controls("plans", p, `the ${TIER_LABELS[p.tier] || p.tier} plan`);
+                return (
+                  <li key={p.id} className="list-item list-item--record">
+                    <div className="record-row">
+                      <div>
+                        <div className="item-title">
+                          {TIER_LABELS[p.tier] || p.tier}
+                        </div>
+                        <div className="item-sub">
+                          {showClient && `${p.client_username} · `}
+                          Eq {p.equity_weight}% · MF {p.mutual_fund_weight}% · Debt{" "}
+                          {p.debt_weight}% · Cash {p.cash_weight}%
+                        </div>
+                      </div>
+                      <span
+                        className={`badge ${
+                          p.is_locked ? "badge--locked" : "badge--active"
+                        }`}
+                      >
+                        {p.is_locked ? "Locked" : "Active"}
+                      </span>
                     </div>
-                    <div className="item-sub">
-                      {showClient && `${p.client_username} · `}
-                      Eq {p.equity_weight}% · MF {p.mutual_fund_weight}% · Debt{" "}
-                      {p.debt_weight}% · Cash {p.cash_weight}%
-                    </div>
-                  </div>
-                  <span
-                    className={`badge ${
-                      p.is_locked ? "badge--locked" : "badge--active"
-                    }`}
-                  >
-                    {p.is_locked ? "Locked" : "Active"}
-                  </span>
-                </li>
-              ))}
+                    {actions}
+                    {panel}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>

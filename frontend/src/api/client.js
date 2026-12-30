@@ -34,6 +34,19 @@ export function reportSignedOut(authHeader) {
   window.dispatchEvent(new CustomEvent("signed-out", { detail: authHeader }));
 }
 
+// The server's explanation, such as "Units: A valid number is required."
+function explain(data) {
+  if (data.detail) return [].concat(data.detail).join(" ");
+  return Object.entries(data)
+    .map(([field, problems]) => {
+      const text = [].concat(problems).join(" ");
+      if (field === "non_field_errors") return text;
+      const label = field.replaceAll("_", " ");
+      return `${label[0].toUpperCase()}${label.slice(1)}: ${text}`;
+    })
+    .join(" ");
+}
+
 export async function requestJson(method, path, authHeader, body) {
   const res = await fetch(`${API_BASE_URL}${path}`, {
     method,
@@ -43,7 +56,7 @@ export async function requestJson(method, path, authHeader, body) {
   const data = await parseResponseBody(res);
   if (res.status === 401 && authHeader) reportSignedOut(authHeader);
   if (!res.ok) {
-    throw new Error(data.detail || `Request failed (HTTP ${res.status})`);
+    throw new Error(explain(data) || `Request failed (HTTP ${res.status})`);
   }
   return data;
 }

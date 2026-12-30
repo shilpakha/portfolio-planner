@@ -197,7 +197,7 @@ export default function App() {
                     setHoldings={setHoldings}
                     goals={goals}
                     setGoals={setGoals}
-                    showClient={Boolean(account) && account.role !== "client"}
+                    role={account?.role}
                     plans={plans}
                     setPlans={setPlans}
                   />

@@ -719,3 +719,78 @@ body {
   color: var(--text-muted);
   overflow-wrap: anywhere;
 }
+
+/* Editing and deleting records */
+.record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.data-table td > .record-actions {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+
+/* Keeps the panel in view when a wide table scrolls sideways on a phone. */
+.table-wrap {
+  position: relative;
+  container-type: inline-size;
+}
+
+.data-table .record-panel {
+  position: sticky;
+  left: 0.65rem;
+  width: calc(100cqi - 1.3rem);
+}
+
+.record-panel .record-actions button {
+  margin: 0;
+  padding: 0.52rem 0.95rem;
+  font-size: 0.86rem;
+}
+
+.list-item--record {
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+}
+
+.record-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.record-panel {
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background-color: var(--surface);
+  text-align: left;
+}
+
+.record-panel--danger {
+  border-color: #fecaca;
+  background-color: #fef2f2;
+}
+
+.record-panel .field-error {
+  margin: 0 0 0.7rem;
+  font-size: 0.84rem;
+}
+
+.record-warning {
+  margin: 0 0 0.7rem;
+  font-size: 0.88rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
