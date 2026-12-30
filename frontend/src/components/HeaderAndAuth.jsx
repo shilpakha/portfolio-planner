@@ -94,6 +94,16 @@ export default function HeaderAndAuth({
         >
           Portfolio Holdings &amp; Plans
         </NavLink>
+        {account?.role === "admin" && (
+          <NavLink
+            to="/users"
+            className={({ isActive }) =>
+              `tab-btn ${isActive ? "tab-btn--active" : ""}`
+            }
+          >
+            Users
+          </NavLink>
+        )}
       </nav>
 
       {banner.message && (

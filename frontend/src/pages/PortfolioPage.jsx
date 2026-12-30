@@ -52,6 +52,7 @@ export default function PortfolioPage({
   setGoals,
   plans,
   setPlans,
+  showClient,
 }) {
   const [newHolding, setNewHolding] = useState({
     symbol: "",
@@ -376,14 +377,14 @@ export default function PortfolioPage({
 
         {holdings.length === 0 ? (
           <p className="muted-text">
-            No holdings loaded yet. Sign in or add an auth token above and click
-            Reload Records.
+            No holdings yet. Add your first one above.
           </p>
         ) : (
           <div className="table-wrap">
             <table className="data-table">
               <thead>
                 <tr>
+                  {showClient && <th>Client</th>}
                   <th>Symbol</th>
                   <th>Name</th>
                   <th>Class</th>
@@ -395,6 +396,7 @@ export default function PortfolioPage({
               <tbody>
                 {holdings.map((h) => (
                   <tr key={h.id}>
+                    {showClient && <td>{h.client_username}</td>}
                     <td>
                       <span className="symbol-chip">{h.symbol}</span>
                     </td>
@@ -420,7 +422,7 @@ export default function PortfolioPage({
             <span className="badge">{goals.length}</span>
           </div>
           {goals.length === 0 ? (
-            <p className="muted-text">No goals loaded yet.</p>
+            <p className="muted-text">No goals yet.</p>
           ) : (
             <ul className="clean-list">
               {goals.map((g) => (
@@ -428,6 +430,7 @@ export default function PortfolioPage({
                   <div>
                     <div className="item-title">{g.title}</div>
                     <div className="item-sub">
+                      {showClient && `${g.client_username} · `}
                       Current {g.current_amount} · Target {g.target_amount}
                     </div>
                   </div>
@@ -444,7 +447,7 @@ export default function PortfolioPage({
             <span className="badge">{plans.length}</span>
           </div>
           {plans.length === 0 ? (
-            <p className="muted-text">No recommendation plans loaded yet.</p>
+            <p className="muted-text">No recommendation plans yet.</p>
           ) : (
             <ul className="clean-list">
               {plans.map((p) => (
@@ -454,6 +457,7 @@ export default function PortfolioPage({
                       {TIER_LABELS[p.tier] || p.tier}
                     </div>
                     <div className="item-sub">
+                      {showClient && `${p.client_username} · `}
                       Eq {p.equity_weight}% · MF {p.mutual_fund_weight}% · Debt{" "}
                       {p.debt_weight}% · Cash {p.cash_weight}%
                     </div>

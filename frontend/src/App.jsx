@@ -12,6 +12,7 @@ import AccountPage from "./pages/AccountPage";
 import { ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordPages";
 import PortfolioPage from "./pages/PortfolioPage";
 import ProjectionsPage from "./pages/ProjectionsPage";
+import UsersPage from "./pages/UsersPage";
 import RecommendationsPage from "./pages/RecommendationsPage";
 
 export default function App() {
@@ -196,11 +197,26 @@ export default function App() {
                     setHoldings={setHoldings}
                     goals={goals}
                     setGoals={setGoals}
+                    showClient={Boolean(account) && account.role !== "client"}
                     plans={plans}
                     setPlans={setPlans}
                   />
                 ) : (
                   <Navigate to="/login" replace />
+                )
+              }
+            />
+            <Route
+              path="/users"
+              element={
+                !authHeader ? (
+                  <Navigate to="/login" replace />
+                ) : !account ? (
+                  <p className="muted-text">Loading...</p>
+                ) : account.role === "admin" ? (
+                  <UsersPage authHeader={authHeader} onBanner={setBanner} />
+                ) : (
+                  <Navigate to="/portfolio" replace />
                 )
               }
             />

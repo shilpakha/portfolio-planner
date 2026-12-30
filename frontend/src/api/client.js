@@ -34,11 +34,11 @@ export function reportSignedOut(authHeader) {
   window.dispatchEvent(new CustomEvent("signed-out", { detail: authHeader }));
 }
 
-export async function postJson(path, body, authHeader) {
+export async function requestJson(method, path, authHeader, body) {
   const res = await fetch(`${API_BASE_URL}${path}`, {
-    method: "POST",
+    method,
     headers: buildHeaders(authHeader),
-    body: JSON.stringify(body),
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await parseResponseBody(res);
   if (res.status === 401 && authHeader) reportSignedOut(authHeader);
@@ -46,4 +46,8 @@ export async function postJson(path, body, authHeader) {
     throw new Error(data.detail || `Request failed (HTTP ${res.status})`);
   }
   return data;
+}
+
+export function postJson(path, body, authHeader) {
+  return requestJson("POST", path, authHeader, body);
 }
