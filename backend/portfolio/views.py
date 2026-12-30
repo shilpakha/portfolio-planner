@@ -6,7 +6,7 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import prices, valuation
+from . import prices, securities, valuation
 from .models import Goal, Holding, RecommendationPlan, Role
 from .permissions import IsOwnerOrAdvisorOrManager, get_user_role
 from .serializers import (
@@ -147,6 +147,22 @@ class RefreshPricesView(RoleScoped, APIView):
 
     def post(self, request):
         return Response({"updated": prices.refresh(self._visible_holdings())})
+
+
+class SecuritySearchView(APIView):
+    """Companies, ETFs or mutual funds matching what was typed."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        kind = request.query_params.get("asset_class", "")
+        if kind not in securities.SOURCES:
+            raise serializers.ValidationError({"detail": "Choose shares or mutual funds."})
+        try:
+            results, total = securities.search(kind, request.query_params.get("q", "")[:80])
+        except Exception:
+            return Response({"detail": "The list isn't available right now."}, status=503)
+        return Response({"results": results, "total": total})
 
 
 class ClientChoicesView(APIView):

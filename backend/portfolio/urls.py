@@ -6,6 +6,7 @@ from .views import (
     HoldingViewSet,
     RecommendationPlanViewSet,
     RefreshPricesView,
+    SecuritySearchView,
     SummaryView,
 )
 
@@ -17,6 +18,7 @@ router.register("plans", RecommendationPlanViewSet, basename="recommendation-pla
 urlpatterns = [
     path("summary/", SummaryView.as_view(), name="portfolio-summary"),
     path("prices/refresh/", RefreshPricesView.as_view(), name="portfolio-prices-refresh"),
+    path("securities/", SecuritySearchView.as_view(), name="portfolio-securities"),
     path("clients/", ClientChoicesView.as_view(), name="portfolio-clients"),
     path("", include(router.urls)),
 ]

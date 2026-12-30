@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { RecordActions, RecordPanel } from "../components/Record";
+import SecurityPicker from "../components/SecurityPicker";
 import Summary from "../components/Summary";
 import Transactions from "../components/Transactions";
 import {
@@ -7,6 +8,7 @@ import {
   formatMoney,
   formatPercent,
   formatPrice,
+  formatRupees,
   formatUnits,
   today,
   tone,
@@ -77,15 +79,17 @@ const NEW_HOLDING = {
   symbol: "",
   name: "",
   asset_class: "equity",
-  units: "10",
-  avg_cost: "250.00",
+  units: "",
+  avg_cost: "",
   buy_date: "",
   manual_price: "",
 };
 
-const SYMBOL_HINTS = {
-  equity: "NSE symbol, e.g. NIFTYBEES",
-  mutual_fund: "AMFI code or ISIN, e.g. 119551",
+const CLASS_LABELS = {
+  equity: "Shares & ETFs",
+  mutual_fund: "Mutual funds",
+  debt: "Debt",
+  cash: "Cash",
 };
 
 // Empty optional fields are sent as "nothing" instead of as empty text.
@@ -243,6 +247,8 @@ export default function PortfolioPage({
   }, [authHeader, onBanner, role]);
 
   const forClient = clientId ? { client_id: Number(clientId) } : {};
+  const isListed = ["equity", "mutual_fund"].includes(newHolding.asset_class);
+  const amount = Number(newHolding.units) * Number(newHolding.avg_cost);
   // Keep each client's holdings together.
   const sortedHoldings = showClient
     ? [...holdings].sort((a, b) => a.client_username.localeCompare(b.client_username))
@@ -417,46 +423,80 @@ export default function PortfolioPage({
         </button>
       </div>
 
-      <form onSubmit={handleAddHolding} className="card">
-        <h3 className="sub-title">Add New Holding</h3>
+      <form onSubmit={handleAddHolding} className="card holding-form">
+        <div className="holding-head">
+          <div>
+            <h3 className="sub-title">Add New Holding</h3>
+            <p className="card-sub">Pick what was bought, then enter how much and at what price.</p>
+          </div>
+          <fieldset className="segments">
+            <legend className="visually-hidden">Asset class</legend>
+            {ASSET_CLASSES.map((c) => (
+              <label key={c}>
+                <input
+                  type="radio"
+                  name="asset_class"
+                  value={c}
+                  checked={newHolding.asset_class === c}
+                  onChange={() =>
+                    setNewHolding({ ...newHolding, asset_class: c, symbol: "", name: "" })
+                  }
+                />
+                <span>{CLASS_LABELS[c]}</span>
+              </label>
+            ))}
+          </fieldset>
+        </div>
+        {isListed && (
+          <SecurityPicker
+            key={newHolding.asset_class}
+            kind={newHolding.asset_class}
+            authHeader={authHeader}
+            value={
+              newHolding.symbol
+                ? { symbol: newHolding.symbol, name: newHolding.name, type: newHolding.type }
+                : null
+            }
+            onChange={(picked) =>
+              setNewHolding({ ...newHolding, ...(picked || { symbol: "", name: "", type: "" }) })
+            }
+          />
+        )}
         <div className="form-grid">
           {clientField}
-          <Field
-            label="Symbol"
-            placeholder={SYMBOL_HINTS[newHolding.asset_class] || "e.g. FD1"}
-            required
-            value={newHolding.symbol}
-            onChange={(v) => setNewHolding({ ...newHolding, symbol: v })}
-          />
-          <Field
-            label="Asset Name"
-            placeholder="e.g. Nifty 50 Index ETF"
-            value={newHolding.name}
-            onChange={(v) => setNewHolding({ ...newHolding, name: v })}
-          />
-          <label className="field-label">
-            <span>Asset Class</span>
-            <select
-              value={newHolding.asset_class}
-              onChange={(e) =>
-                setNewHolding({ ...newHolding, asset_class: e.target.value })
-              }
-              className="field-input"
-            >
-              {ASSET_CLASSES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </label>
+          {!isListed && (
+            <>
+              <Field
+                label="Name"
+                placeholder="e.g. Bank fixed deposit"
+                required
+                maxLength={120}
+                value={newHolding.name}
+                onChange={(v) => setNewHolding({ ...newHolding, name: v })}
+              />
+              <Field
+                label="Short code"
+                placeholder="e.g. FD-2028"
+                required
+                maxLength={32}
+                value={newHolding.symbol}
+                onChange={(v) => setNewHolding({ ...newHolding, symbol: v })}
+              />
+            </>
+          )}
           <Field
             label="Units"
+            inputMode="decimal"
+            placeholder="e.g. 10"
+            required
             value={newHolding.units}
             onChange={(v) => setNewHolding({ ...newHolding, units: v })}
           />
           <Field
-            label="Average Cost"
+            label="Average Cost (₹ per unit)"
+            inputMode="decimal"
+            placeholder="e.g. 250.00"
+            required
             value={newHolding.avg_cost}
             onChange={(v) => setNewHolding({ ...newHolding, avg_cost: v })}
           />
@@ -474,9 +514,15 @@ export default function PortfolioPage({
             onChange={(v) => setNewHolding({ ...newHolding, manual_price: v })}
           />
         </div>
-        <button type="submit" disabled={busy} className="btn-primary">
-          {busy ? "Saving..." : "Save Holding"}
-        </button>
+        <div className="holding-foot">
+          <p className="holding-total">
+            <span>Amount invested</span>
+            <strong>{amount > 0 ? formatRupees(amount) : "–"}</strong>
+          </p>
+          <button type="submit" disabled={busy} className="btn-primary">
+            {busy ? "Saving..." : "Save Holding"}
+          </button>
+        </div>
       </form>
 
       <form onSubmit={handleAddGoal} className="card">
