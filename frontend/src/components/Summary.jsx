@@ -1,4 +1,4 @@
-import { formatMoney, formatPercent, tone } from "./format";
+import { formatPercent, formatRupees, tone } from "./format";
 
 const count = (number) => `${number} holding${number === 1 ? "" : "s"}`;
 
@@ -23,11 +23,11 @@ export default function Summary({ row, showClient }) {
     <div className="summary">
       {showClient && <h4 className="item-title">{row.client_username}</h4>}
       <dl className="summary-figures">
-        <Figure label="Invested" value={`₹${formatMoney(row.invested)}`} />
-        <Figure label="Market value" value={`₹${formatMoney(row.market_value)}`} />
+        <Figure label="Invested" value={formatRupees(row.invested)} />
+        <Figure label="Market value" value={formatRupees(row.market_value)} />
         <Figure
           label="Gain"
-          value={`₹${formatMoney(row.gain)}${row.gain_percent === null ? "" : ` (${formatPercent(row.gain_percent)})`}`}
+          value={`${formatRupees(row.gain)}${row.gain_percent === null ? "" : ` (${formatPercent(row.gain_percent)})`}`}
           className={tone(row.gain)}
         />
         <Figure label="XIRR" value={formatPercent(row.xirr)} className={tone(row.xirr)} />

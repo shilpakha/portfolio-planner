@@ -243,6 +243,10 @@ export default function PortfolioPage({
   }, [authHeader, onBanner, role]);
 
   const forClient = clientId ? { client_id: Number(clientId) } : {};
+  // Keep each client's holdings together.
+  const sortedHoldings = showClient
+    ? [...holdings].sort((a, b) => a.client_username.localeCompare(b.client_username))
+    : holdings;
   const clientField = (
     <ClientField clients={clients} role={role} value={clientId} onChange={setClientId} />
   );
@@ -610,7 +614,7 @@ export default function PortfolioPage({
                 </tr>
               </thead>
               <tbody>
-                {holdings.map((h) => {
+                {sortedHoldings.map((h) => {
                   const { actions, panel } = controls("holdings", h, h.symbol);
                   return (
                     <Fragment key={h.id}>

@@ -5,6 +5,9 @@ const show = (format, value) =>
   value === null || value === undefined ? "–" : format.format(Number(value));
 
 export const formatMoney = (value) => show(rupees, value);
+// With the sign before the symbol: -₹500.00
+export const formatRupees = (value) =>
+  Number(value) < 0 ? `-₹${formatMoney(-value)}` : `₹${formatMoney(value)}`;
 export const formatPrice = (value) => show(price, value);
 export const formatUnits = (value) => show(units, value);
 
